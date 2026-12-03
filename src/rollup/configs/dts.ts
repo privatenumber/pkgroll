@@ -27,6 +27,7 @@ export const getDtsConfig = async (
 		import('../../utils/local-typescript-loader.js'),
 	]);
 	const hasCompilerApi = typeof ts.default.createProgram === 'function';
+	const compilerOptions = tsconfig?.config.compilerOptions;
 	return {
 
 		/**
@@ -74,13 +75,16 @@ export const getDtsConfig = async (
 					moduleResolution: hasCompilerApi
 						? ts.default.ModuleResolutionKind.Bundler
 						: moduleResolutionKindBundler,
+					customConditions: options.exportCondition.length > 0
+						? options.exportCondition
+						: compilerOptions?.customConditions,
 				},
 				tsconfig: tsconfig?.path,
 
 				// Enable TypeScript declarationMap for .ts inputs when sourcemaps are enabled
 				// This allows the output .d.ts.map to chain back to original .ts sources
 				// Respects either --sourcemap flag or declarationMap in tsconfig
-				sourcemap: Boolean(options.sourcemap || tsconfig?.config.compilerOptions?.declarationMap),
+				sourcemap: Boolean(options.sourcemap || compilerOptions?.declarationMap),
 			}) as Plugin,
 		],
 		output: [] as unknown as Output,

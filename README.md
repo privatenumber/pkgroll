@@ -290,6 +290,8 @@ pkgroll --tsconfig=tsconfig.build.json
 
 Similarly to the target, the export condition specifies which fields to read from when evaluating [export](https://nodejs.org/api/packages.html#exports) and [import](https://nodejs.org/api/packages.html#imports) maps.
 
+For TypeScript projects using `node16` or `nodenext` resolution, _Pkgroll_ adds the `node` condition and any `customConditions` from `tsconfig.json`. Use `--export-condition` to override the inferred conditions for both JavaScript and declaration builds.
+
 For example, to simulate import resolutions in Node.js, pass in `node` as the export condition:
 ```sh
 pkgroll --export-condition=node

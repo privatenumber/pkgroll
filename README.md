@@ -157,6 +157,20 @@ _Auto-detect_ infers the type by extension or `package.json#type`:
 | `.json` | JSON<br>Copied from a `.json` source file. With `--minify`, whitespace between tokens is removed and values are kept exactly as written. Not supported for `bin`, `module`, or `types` entry-points. |
 
 
+### Bundled entries
+When multiple entries import the same module, Rollup emits it as a shared chunk that the entries import from. To get a single self-contained file instead, name the output with a `.bundled` suffix:
+
+```json
+{
+    "exports": {
+        "./a": "./dist/a.bundled.js",
+        "./b": "./dist/b.js"
+    }
+}
+```
+
+`dist/a.bundled.js` is built from `src/a.ts` on its own, so modules it shares with other entries are inlined into it rather than emitted as a shared chunk. Other entries keep sharing chunks as usual. The `.bundled` suffix works with `.js`, `.mjs`, and `.cjs` outputs.
+
 ### Bin hashbang
 
 Entries declared in `package.json#bin` are made executable by prepending a hashbang and `chmod`ing the output to `0755`.

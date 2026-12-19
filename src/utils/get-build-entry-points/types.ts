@@ -46,6 +46,9 @@ export type EntryPointValid<T extends BuildOutput = BuildOutput> = {
 	srcdist: SrcDistPairInput;
 	exportEntry: T;
 	inputNames?: string[];
+	// Output named `*.bundled.js` (or .mjs/.cjs): bundle this entry on its own
+	// so shared modules are inlined instead of emitted as a shared chunk
+	bundled?: boolean;
 };
 
 export type EntryPointError<T extends BuildOutput = BuildOutput> = {

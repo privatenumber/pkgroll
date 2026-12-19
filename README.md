@@ -254,7 +254,7 @@ _Pkgroll_ uses [esbuild](https://esbuild.github.io/) to handle TypeScript and Ja
 The target specifies the environments the output should support. Depending on how new the target is, it can generate less code using newer syntax. Read more about it in the [esbuild docs](https://esbuild.github.io/api/#target).
 
 
-By default, the target is set to the version of Node.js used. It can be overwritten with the `--target` flag:
+By default, the target is inferred from the minimum version allowed by `engines.node` in `package.json` (eg. `"engines": { "node": ">=18" }` targets Node.js 18). If `engines.node` is not set, it defaults to the version of Node.js used. It can be overwritten with the `--target` flag:
 
 ```sh
 pkgroll --target=es2020 --target=node14.18.0

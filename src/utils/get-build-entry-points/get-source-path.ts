@@ -82,9 +82,30 @@ export const getSourcePath = async (
 	}
 
 	const noExtension = outputPath.slice(srcdist.dist.length, -distExtension.length);
+
+	/**
+	 * `dist/a.bundled.js` is a bundled entry for `src/a.ts`: it gets its own
+	 * build so modules shared with other entries are inlined into it instead
+	 * of being emitted as a shared chunk.
+	 * https://github.com/privatenumber/pkgroll/issues/85
+	 */
+	const bundled = (
+		(distExtension === '.js' || distExtension === '.mjs' || distExtension === '.cjs')
+		&& noExtension.endsWith('.bundled')
+	);
+	const sourceBase = bundled ? noExtension.slice(0, -'.bundled'.length) : noExtension;
+
 	const foundSourceFile = await tryExtensions(
-		path.join(srcdist.srcResolved, noExtension),
+		path.join(srcdist.srcResolved, sourceBase),
 		extensionMap[distExtension],
+	) ?? (
+		// Fall back to a source file that literally has the `.bundled` suffix
+		bundled
+			? await tryExtensions(
+				path.join(srcdist.srcResolved, noExtension),
+				extensionMap[distExtension],
+			)
+			: undefined
 	);
 
 	if (foundSourceFile) {
@@ -96,12 +117,13 @@ export const getSourcePath = async (
 			exportEntry,
 			distExtension,
 			srcdist,
+			bundled,
 			...foundSourceFile,
 		};
 	}
 
 	return {
-		error: `Source file not found: ${path.join(srcdist.src, noExtension)}(${extensionMap[distExtension].join('|')})`,
+		error: `Source file not found: ${path.join(srcdist.src, sourceBase)}(${extensionMap[distExtension].join('|')})`,
 		exportEntry,
 	};
 };

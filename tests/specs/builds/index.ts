@@ -27,6 +27,7 @@ import { importAttributes } from './import-attributes.ts';
 import { watch } from './watch.ts';
 import { packagejsonFilter } from './packagejson-filter.ts';
 import { resolveJsToTs } from './resolve-js-to-ts.ts';
+import { bundledEntries } from './bundled-entries.ts';
 
 export const builds = () => describe('builds', () => {
 	outputCommonjs();
@@ -57,6 +58,7 @@ export const builds = () => describe('builds', () => {
 	watch();
 	packagejsonFilter();
 	resolveJsToTs();
+	bundledEntries();
 }, {
 	parallel: process.platform === 'win32' ? 2 : 'auto',
 });

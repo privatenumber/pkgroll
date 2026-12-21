@@ -87,9 +87,12 @@ export const getRollupConfigs = async (
 		// Cast srcdist to SrcDistPair since distPrefix was added above
 		const srcdist = entry.srcdist as SrcDistPair;
 
-		const inputName = (
+		let inputName = (
 			srcdist.distPrefix + sourcePath.slice(srcdist.srcResolved.length, -srcExtension.length)
 		);
+		if (entry.bundled && !inputName.endsWith('.bundled')) {
+			inputName += '.bundled';
+		}
 		entry.inputNames = [inputName];
 
 		if (exportEntry.format === 'json') {
@@ -129,7 +132,14 @@ export const getRollupConfigs = async (
 			continue;
 		}
 
-		const key = `${exportEntry.format}-${distExtension}`;
+		/**
+		 * Bundled entries (`*.bundled.js`) get their own build so modules they
+		 * share with other entries are inlined into them instead of being
+		 * emitted as a shared chunk.
+		 */
+		const key = entry.bundled
+			? `${exportEntry.format}-${distExtension}-bundled-${inputName}`
+			: `${exportEntry.format}-${distExtension}`;
 		let config = pkgConfigs.get(key);
 		if (!config) {
 			// Use the first dist directory for shared assets (chunks, natives)

@@ -11,6 +11,7 @@ import { normalizePath } from './utils/normalize-path.ts';
 import { getBuildEntryPoints } from './utils/get-build-entry-points/index.ts';
 import { getRollupConfigs } from './rollup/get-rollup-configs.ts';
 import { getTsconfig } from './utils/get-tsconfig.ts';
+import { getEnginesTarget } from './utils/get-engines-target.ts';
 import { log, formatPath } from './utils/log.ts';
 import { assertSafeCleanDestinations, cleanDist } from './utils/clean-dist.ts';
 import { prettyPath } from './utils/property-needs-quotes.ts';
@@ -62,8 +63,7 @@ const argv = cli({
 		},
 		target: {
 			type: [String],
-			default: [`node${process.versions.node}`],
-			description: 'Environments to support. `target` in tsconfig.json is automatically added. Defaults to the current Node.js version.',
+			description: 'Environments to support. `target` in tsconfig.json is automatically added. Defaults to the minimum version in `engines.node` in package.json, or the current Node.js version.',
 			alias: 't',
 		},
 		tsconfig: {
@@ -165,12 +165,24 @@ if (argv.flags.srcdist.length > 0) {
 
 const tsconfig = getTsconfig(argv.flags.tsconfig);
 const tsconfigTarget = tsconfig?.config.compilerOptions?.target;
-if (tsconfigTarget) {
-	argv.flags.target.push(tsconfigTarget);
-}
+
+let targetResolved = false;
 
 const generateRollupConfigs = async () => {
 	const { packageJson } = await readPackage(cwd);
+
+	if (!targetResolved) {
+		targetResolved = true;
+		if (argv.flags.target.length === 0) {
+			argv.flags.target.push(
+				getEnginesTarget(packageJson.engines?.node)
+				?? `node${process.versions.node}`,
+			);
+		}
+		if (tsconfigTarget) {
+			argv.flags.target.push(tsconfigTarget);
+		}
+	}
 	const packageJsonFilters = argv.flags.packagejson.length > 0
 		? argv.flags.packagejson
 		: undefined;

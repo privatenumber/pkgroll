@@ -164,9 +164,17 @@ if (argv.flags.srcdist.length > 0) {
 }
 
 const tsconfig = getTsconfig(argv.flags.tsconfig);
-const tsconfigTarget = tsconfig?.config.compilerOptions?.target;
-if (tsconfigTarget) {
-	argv.flags.target.push(tsconfigTarget);
+const compilerOptions = tsconfig?.config.compilerOptions;
+if (compilerOptions?.target) {
+	argv.flags.target.push(compilerOptions.target);
+}
+
+const moduleResolution = compilerOptions?.moduleResolution;
+if (
+	argv.flags.exportCondition.length === 0
+	&& (moduleResolution === 'node16' || moduleResolution === 'nodenext')
+) {
+	argv.flags.exportCondition.push('node', ...(compilerOptions?.customConditions ?? []));
 }
 
 const generateRollupConfigs = async () => {

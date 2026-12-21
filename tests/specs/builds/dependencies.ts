@@ -2,9 +2,11 @@ import { describe, test, expect } from 'manten';
 import { outdent } from 'outdent';
 import { createFixture, type FileTree } from 'fs-fixture';
 import { pkgroll } from '../../utils.ts';
+import { node } from '../../utils/with-node.ts';
 import {
 	installTypeScript,
 	createPackageJson,
+	createTsconfigJson,
 } from '../../fixtures.ts';
 
 const fixtureDependencyExportsMap = (entryFile: string): FileTree => ({
@@ -288,6 +290,73 @@ export const dependencies = () => describe('dependencies', () => {
 		const content = await fixture.readFile('dist/dependency-imports-map.js', 'utf8');
 		expect(content).toMatch('node');
 	});
+
+	for (const [flags, expected] of [
+		[[], 'node'],
+		[['--export-condition=browser'], 'browser'],
+	] as const) {
+		test(`NodeNext dependencies resolve to ${expected} in JavaScript and declarations`, async () => {
+			await using fixture = await createFixture({
+				'package.json': createPackageJson({
+					type: 'module',
+					main: './dist/index.js',
+					types: './dist/index.d.ts',
+					devDependencies: {
+						'conditional-dependency': '*',
+					},
+				}),
+				'tsconfig.json': createTsconfigJson({
+					compilerOptions: {
+						module: 'NodeNext',
+					},
+				}),
+				'src/index.ts': outdent`
+					import { platform } from 'conditional-dependency';
+					export const bundled = platform;
+				`,
+				'node_modules/conditional-dependency': {
+					'package.json': createPackageJson({
+						name: 'conditional-dependency',
+						type: 'module',
+						exports: {
+							node: {
+								types: './node.d.ts',
+								default: './node.js',
+							},
+							browser: {
+								types: './browser.d.ts',
+								default: './browser.js',
+							},
+							default: {
+								types: './default.d.ts',
+								default: './default.js',
+							},
+						},
+					}),
+					'browser.js': 'export const platform = "browser";',
+					'browser.d.ts': 'export declare const platform: "browser";',
+					'node.js': 'export const platform = "node";',
+					'node.d.ts': 'export declare const platform: "node";',
+					'default.js': 'export const platform = "default";',
+					'default.d.ts': 'export declare const platform: "default";',
+				},
+				...installTypeScript(),
+			});
+
+			const result = await pkgroll([...flags], { cwd: fixture.path });
+			expect(result.stderr).toBe('');
+
+			const { stdout } = await node([
+				'--input-type=module',
+				'--eval',
+				'import { bundled } from "./dist/index.js"; console.log(bundled)',
+			], { cwd: fixture.path });
+			expect(stdout).toBe(expected);
+
+			const types = await fixture.readFile('dist/index.d.ts', 'utf8');
+			expect(types).toMatch(`declare const bundled: "${expected}";`);
+		});
+	}
 
 	test('should not resolve .js to .ts in externalized dependency', async () => {
 		await using fixture = await createFixture({

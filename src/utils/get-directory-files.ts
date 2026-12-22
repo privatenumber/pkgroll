@@ -18,14 +18,45 @@ const safeReaddir = async (searchPath: string) => {
 const getDirectoryFilesRecursive = async (
 	searchPath: string,
 	basePath: string,
+	ancestors: ReadonlySet<string> = new Set(),
 ): Promise<string[]> => {
 	const entries = await safeReaddir(searchPath);
 	const files = await Promise.all(
 		entries.map(async (entry) => {
 			const fullPath = path.join(searchPath, entry.name);
 
-			if (entry.isDirectory()) {
-				return getDirectoryFilesRecursive(fullPath, basePath);
+			if (entry.isDirectory() || entry.isSymbolicLink()) {
+				// Dirent does not follow symlinks, so a symlinked source file
+				// or directory is neither isFile() nor isDirectory() and was
+				// silently skipped by wildcard expansion. Stat follows the
+				// link; a broken link is skipped like a missing directory.
+				let stats;
+				try {
+					stats = await fs.stat(fullPath);
+				} catch (error) {
+					if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+						return [];
+					}
+					throw error;
+				}
+				if (stats.isFile()) {
+					return path.relative(basePath, fullPath);
+				}
+				if (stats.isDirectory()) {
+					// Guard against directory symlink cycles (a link back to
+					// an ancestor) while still listing the same directory
+					// reached through sibling links.
+					const realPath = await fs.realpath(fullPath);
+					if (ancestors.has(realPath)) {
+						return [];
+					}
+					return getDirectoryFilesRecursive(
+						fullPath,
+						basePath,
+						new Set([...ancestors, realPath]),
+					);
+				}
+				return [];
 			}
 			if (entry.isFile()) {
 				return path.relative(basePath, fullPath);
@@ -50,7 +81,13 @@ export const getDirectoryFiles = async (
 ): Promise<string[]> => {
 	let filesPromise = directoryCache.get(searchPath);
 	if (!filesPromise) {
-		filesPromise = getDirectoryFilesRecursive(searchPath, searchPath);
+		filesPromise = fs.realpath(searchPath)
+			.catch(() => undefined)
+			.then(realPath => getDirectoryFilesRecursive(
+				searchPath,
+				searchPath,
+				realPath ? new Set([realPath]) : new Set(),
+			));
 		directoryCache.set(searchPath, filesPromise);
 	}
 	return filesPromise;

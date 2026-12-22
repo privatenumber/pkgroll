@@ -586,5 +586,31 @@ export const wildcardExports = () => describe('wildcard exports', () => {
 			expect(await fixture.exists('dist/utils/helper.mjs')).toBe(true);
 			expect(await fixture.exists('dist/constants.mjs')).toBe(true);
 		});
+
+		test('symlinked source files and directories', async () => {
+			await using fixture = await createFixture({
+				'package.json': createPackageJson({
+					exports: {
+						'./*': './dist/*.mjs',
+					},
+				}),
+				src: {
+					'real/module-a.ts': 'export const a = "a"',
+					'linked.ts': ({ symlink }) => symlink('real/module-a.ts'),
+					'linked-dir': ({ symlink }) => symlink('real', process.platform === 'win32' ? 'junction' : 'dir'),
+					'broken.ts': ({ symlink }) => symlink('real/missing.ts'),
+				},
+			});
+
+			const result = await pkgroll([], {
+				cwd: fixture.path,
+			});
+
+			expect(result.stderr).toBe('');
+			expect(await fixture.exists('dist/real/module-a.mjs')).toBe(true);
+			expect(await fixture.exists('dist/linked.mjs')).toBe(true);
+			expect(await fixture.exists('dist/linked-dir/module-a.mjs')).toBe(true);
+			expect(await fixture.exists('dist/broken.mjs')).toBe(false);
+		});
 	});
 });

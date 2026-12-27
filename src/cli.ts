@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { cli } from 'cleye';
-import { rollup, watch } from 'rollup';
+import { rollup, watch, type RollupBuild } from 'rollup';
 import { onExit } from 'signal-exit';
 import ownPackageJson from '../package.json' with { type: 'json' };
 import { readPackage } from './utils/read-package.ts';
@@ -12,11 +12,12 @@ import { getBuildEntryPoints } from './utils/get-build-entry-points/index.ts';
 import { getRollupConfigs } from './rollup/get-rollup-configs.ts';
 import { getTsconfig } from './utils/get-tsconfig.ts';
 import { log, formatPath } from './utils/log.ts';
+import { getOutputSizes, printOutputSizes } from './utils/output-sizes.ts';
 import { assertSafeCleanDestinations, cleanDist } from './utils/clean-dist.ts';
 import { prettyPath } from './utils/property-needs-quotes.ts';
 import type { EntryPointValid } from './utils/get-build-entry-points/types.ts';
 import type { SrcDistPairInput } from './types.ts';
-import { entrySymbol } from './rollup/types.ts';
+import { entrySymbol, type OutputWithOptions } from './rollup/types.ts';
 import { filterUnnecessaryOutputs } from './rollup/plugins/filter-unnecessary-outputs.ts';
 
 const { stringify } = JSON;
@@ -58,6 +59,11 @@ const argv = cli({
 			type: Boolean,
 			description: 'Minify output',
 			alias: 'm',
+			default: false,
+		},
+		size: {
+			type: Boolean,
+			description: 'Show raw and gzipped sizes of emitted files in bytes',
 			default: false,
 		},
 		target: {
@@ -206,6 +212,14 @@ const generateRollupConfigs = async () => {
 	);
 };
 
+const writeOutputs = async (build: RollupBuild, outputs: OutputWithOptions[]) => {
+	const sizes = await Promise.all(outputs.map(async (options) => {
+		const { output } = await build.write(options);
+		return argv.flags.size ? getOutputSizes(options.dir!, output) : [];
+	}));
+	return sizes.flat();
+};
+
 const exitWithError = (error: unknown) => {
 	console.error('Error:', error instanceof Error ? error.message : String(error));
 	process.exit(1);
@@ -251,9 +265,8 @@ const exitWithError = (error: unknown) => {
 
 					if (event.code === 'BUNDLE_END') {
 						try {
-							await Promise.all(rollupConfig.output.map(
-								outputOption => event.result.write(outputOption),
-							));
+							const sizes = await writeOutputs(event.result, rollupConfig.output);
+							printOutputSizes(sizes);
 
 							const inputFiles = Array.isArray(event.input)
 								? event.input
@@ -323,24 +336,22 @@ const exitWithError = (error: unknown) => {
 		});
 	} else {
 		const rollupConfigs = await generateRollupConfigs();
-		await Promise.all(
+		const sizes = await Promise.all(
 			rollupConfigs.map(async (rollupConfig) => {
 				const build = await rollup(rollupConfig);
 
 				try {
-					await Promise.all(rollupConfig.output.map(
-						(outputOption) => {
-							const inputNames = outputOption[entrySymbol].inputNames!;
-							outputOption.plugins = [filterUnnecessaryOutputs(inputNames)];
-
-							return build.write(outputOption);
-						},
-					));
+					for (const outputOption of rollupConfig.output) {
+						const inputNames = outputOption[entrySymbol].inputNames!;
+						outputOption.plugins = [filterUnnecessaryOutputs(inputNames)];
+					}
+					return await writeOutputs(build, rollupConfig.output);
 				} finally {
 					await build.close();
 				}
 			}),
 		);
+		printOutputSizes(sizes.flat());
 	}
 })().catch((error) => {
 	exitWithError(error);

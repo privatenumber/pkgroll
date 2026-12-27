@@ -10,6 +10,25 @@ import { node } from '../../utils/with-node.ts';
 const pkgrollBinPath = path.resolve('./dist/cli.mjs');
 
 export const watch = () => describe('watch', () => {
+	test('reports the new asset size on each rebuild with --size', async () => {
+		const original = JSON.stringify({ value: 'first' });
+		const updated = JSON.stringify({ value: 'second version' });
+		await using fixture = await createFixture({
+			'package.json': createPackageJson({
+				exports: { './data': './dist/data.json' },
+			}),
+			'src/data.json': original,
+		});
+		await using watchProcess = node([pkgrollBinPath, '--watch', '--size'], {
+			cwd: fixture.path,
+			env: { NODE_PATH: '' },
+		});
+
+		await waitForOutput(watchProcess, `./dist/data.json  ${original.length} B`);
+		await fs.writeFile(fixture.getPath('src/data.json'), updated);
+		await waitForOutput(watchProcess, `./dist/data.json  ${updated.length} B`, 5000);
+	});
+
 	test('rebuilds on package.json change', async () => {
 		await using fixture = await createFixture({
 			...packageFixture(),

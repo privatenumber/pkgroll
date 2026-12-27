@@ -386,6 +386,15 @@ Pass in the `--minify` flag to minify assets.
 pkgroll --minify
 ```
 
+### Output sizes
+Pass `--size` to list each emitted chunk and asset with its original and gzipped size in bytes.
+
+```sh
+pkgroll --minify --size
+```
+
+The report includes separate source maps when requested. Each file is compressed in memory for measurement only. No `.gz` files are written, and files left over from earlier builds are excluded. With `--watch`, each successful rebuild reports its own outputs.
+
 ### Watch mode
 Run the bundler in watch mode during development:
 ```sh

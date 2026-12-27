@@ -8,6 +8,7 @@ import { define } from './define.ts';
 import { nativeModules } from './native-modules.ts';
 import { target } from './target.ts';
 import { minification } from './minification.ts';
+import { size } from './size.ts';
 import { packageExports } from './package-exports.ts';
 import { wildcardExports } from './wildcard-exports.ts';
 import { packageImports } from './package-imports.ts';
@@ -38,6 +39,7 @@ export const builds = () => describe('builds', () => {
 	nativeModules();
 	target();
 	minification();
+	size();
 	packageExports();
 	wildcardExports();
 	packageImports();
